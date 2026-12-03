@@ -44,8 +44,9 @@ First the player signs in with **Accedi con Discord** (top right). It opens Disc
 scopes above, and Discord redirects to `http://127.0.0.1:<redirectPort>/callback`, where the launcher listens on
 a raw loopback socket (no admin rights needed). The token is used against
 `GET /users/@me/guilds/<guildId>/member` to read the display name and roles. Until the player is signed in with
-an allowed role, the main button and **Ripara** stay disabled. Once signed in, the top right shows the Discord
-name and **Esci**.
+an allowed role, the main button and **Ripara** stay disabled. Once signed in, the top right shows a chip with the
+Discord picture (the server profile picture, else the account's, else Discord's default, from
+`cdn.discordapp.com`), the name and **Esci** (from 0.4.8).
 
 The main button then changes with the install state:
 
@@ -81,7 +82,7 @@ Staff decide when players update. The approved build is in [`client-version.json
 | `sha256`, `size` | Checksum and size in bytes of the zip; a download that does not match is refused |
 | `serverHost`, `serverPort` | Optional. Game server address used by **Avvia** and the server status; overrides the one built in from `launcher.json` |
 
-The title bar shows the server status (from 0.4.3): a green dot when a TCP connection to `serverHost:serverPort`
+The card shows the server status under the main button (from 0.4.3, in the title bar until 0.4.7): a green dot when a TCP connection to `serverHost:serverPort`
 opens, a red one when it does not. It checks at start and every 30 seconds and sends no data, so the router must
 forward TCP as well as UDP on the game port.
 

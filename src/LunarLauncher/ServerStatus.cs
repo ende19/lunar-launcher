@@ -5,7 +5,7 @@ using System.Net.Sockets;
 namespace LunarLauncher;
 
 /// <summary>
-/// Game server status in the title bar: a green dot when the server answers, a red one when it does not.
+/// Game server status inside the card, under the main button: a green dot when the server answers, a red one when it does not.
 /// The check is a plain TCP connect to the game port (the ArcaneMP server listens there on TCP as well as
 /// UDP), so it needs nothing from the server and sends no data.
 /// </summary>
@@ -81,19 +81,12 @@ internal sealed class ServerStatus : Control
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
 
+        // Inside the card it needs no pill of its own: just the dot and the label, centred.
         var text = TextRenderer.MeasureText(g, Label, Font, Size.Empty, TextFormatFlags.NoPadding);
-        var width = Pad * 2 + Dot + Gap + text.Width;
-        var pill = new RectangleF(0.5f, 0.5f, Math.Min(width, Width) - 1, Height - 1);
-        using (var path = Theme.Rounded(pill, pill.Height / 2))
-        using (var fill = new SolidBrush(Color.FromArgb(150, 28, 19, 52)))
-        using (var edge = new Pen(Color.FromArgb(90, 167, 139, 250)))
-        {
-            g.FillPath(fill, path);
-            g.DrawPath(edge, path);
-        }
+        var left = (Width - (Dot + Gap + text.Width)) / 2;
 
         var color = state switch { State.Online => Online, State.Offline => Offline, _ => Theme.Muted };
-        var dot = new RectangleF(Pad, (Height - Dot) / 2f, Dot, Dot);
+        var dot = new RectangleF(left, (Height - Dot) / 2f, Dot, Dot);
         if (state == State.Online)
         {
             // Soft halo so "online" reads at a glance.
@@ -105,7 +98,7 @@ internal sealed class ServerStatus : Control
         {
             g.FillEllipse(brush, dot);
         }
-        TextRenderer.DrawText(g, Label, Font, new Point(Pad + Dot + Gap, (Height - text.Height) / 2),
+        TextRenderer.DrawText(g, Label, Font, new Point(left + Dot + Gap, (Height - text.Height) / 2),
             state == State.Checking ? Theme.TextSecondary : Theme.Text, TextFormatFlags.NoPadding);
     }
 }
