@@ -6,7 +6,8 @@ using System.Text.Json;
 
 namespace LunarLauncher;
 
-internal sealed record DiscordMember(string UserId, string DisplayName, IReadOnlyList<string> Roles);
+/// <summary>AvatarUrl: the server profile picture, else the account's, else Discord's default for the account.</summary>
+internal sealed record DiscordMember(string UserId, string DisplayName, IReadOnlyList<string> Roles, string AvatarUrl);
 
 /// <summary>
 /// Discord sign-in without a client secret. "pkce": authorization code + PKCE (requires "Public Client"
@@ -110,7 +111,19 @@ internal static class DiscordAuth
         var user = root.GetProperty("user");
         var name = Text(root, "nick") ?? Text(user, "global_name") ?? Text(user, "username") ?? "?";
         var roles = root.GetProperty("roles").EnumerateArray().Select(role => role.GetString() ?? "").ToList();
-        return new DiscordMember(user.GetProperty("id").GetString() ?? "", name, roles);
+        var id = user.GetProperty("id").GetString() ?? "";
+        return new DiscordMember(id, name, roles, AvatarUrl(config.GuildId, id, Text(root, "avatar"), Text(user, "avatar")));
+    }
+
+    private const string Cdn = "https://cdn.discordapp.com";
+
+    private static string AvatarUrl(string guildId, string userId, string? guildAvatar, string? userAvatar)
+    {
+        if (guildAvatar != null) return $"{Cdn}/guilds/{guildId}/users/{userId}/avatars/{guildAvatar}.png?size=64";
+        if (userAvatar != null) return $"{Cdn}/avatars/{userId}/{userAvatar}.png?size=64";
+        // Discord's default picture for accounts without one: (id >> 22) % 6 for the current username system.
+        var index = ulong.TryParse(userId, out var snowflake) ? (snowflake >> 22) % 6 : 0;
+        return $"{Cdn}/embed/avatars/{index}.png";
     }
 
     /// <summary>

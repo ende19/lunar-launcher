@@ -38,6 +38,8 @@ internal sealed class MainForm : FramelessForm
     private readonly System.Windows.Forms.Timer statusTimer = new() { Interval = 30_000 };
     private bool probing;
     private Bitmap? backdrop;
+    private Bitmap? avatar; // The signed-in member's Discord picture, drawn round at the start of the chip.
+    private string? avatarUrl;
 
     private DiscordSession? session;
     private DiscordMember? member;
@@ -70,7 +72,7 @@ internal sealed class MainForm : FramelessForm
         Style(progressDetail, 9f, Theme.TextSecondary);
         Style(gamePath, 9f, Theme.TextSecondary);
         Style(accountId, 9f, Theme.TextSecondary);
-        Style(discordName, 10f, Theme.Text, bold: true);
+        Style(discordName, 10.5f, Theme.Text, bold: true);
         StyleLink(repair, "Ripara");
         StyleLink(copyAccount, "Copia");
         StyleLink(signOut, "Esci");
@@ -161,15 +163,11 @@ internal sealed class MainForm : FramelessForm
         progressDetail.Location = new Point(S(CardBox.X + 24), S(CardBox.Y + 78));
         gamePath.Location = new Point(S(CardBox.X + 24), S(CardBox.Y + 58));
         accountId.Location = new Point(S(CardBox.X + 24), S(CardBox.Y + 82));
-        primary.Bounds = new Rectangle(S(CardBox.Right - 26 - 250), S(CardBox.Y + 30), S(250), S(64));
-        // Server status in the title bar, after the name.
-        using (var g = CreateGraphics())
-        using (var title = new Font(Theme.Display, 12f))
-        {
-            var titleRight = S(52) + Theme.MeasureSpaced(g, "LUNAR ROLEPLAY", title, S(3)).Width;
-            serverStatus.Size = serverStatus.GetPreferredSize(Size.Empty);
-            serverStatus.Location = new Point((int)titleRight + S(16), (S(TitleBar) - serverStatus.Height) / 2);
-        }
+        primary.Bounds = new Rectangle(S(CardBox.Right - 26 - 250), S(CardBox.Y + 18), S(250), S(60));
+        // Server status inside the card, centred under the main button it gates.
+        serverStatus.Size = serverStatus.GetPreferredSize(Size.Empty);
+        serverStatus.Location = new Point(primary.Left + (primary.Width - serverStatus.Width) / 2,
+            (primary.Bottom + S(CardBox.Bottom) - serverStatus.Height) / 2);
         // Social links bottom right, under the card, in the order of SocialLinks.All from right to left.
         // 20 px below the card and 16 px above the window edge.
         var x = CardBox.Right - 2;
@@ -191,9 +189,54 @@ internal sealed class MainForm : FramelessForm
         var right = minimize.Left - S(14);
         signIn.Size = signIn.GetPreferredSize(Size.Empty);
         signIn.Location = new Point(right - signIn.Width, (S(TitleBar) - signIn.Height) / 2);
-        signOut.Location = new Point(right - signOut.Width, (S(TitleBar) - signOut.Height) / 2);
-        discordName.Location = new Point(signOut.Left - S(10) - discordName.Width, (S(TitleBar) - discordName.Height) / 2);
+        // The name and Esci use different fonts: centre the name and put Esci on the same baseline, so the two
+        // words line up instead of each being centred on its own line height.
+        discordName.Top = (S(TitleBar) - discordName.Height) / 2;
+        signOut.Location = new Point(right - S(4) - signOut.Width, discordName.Top + Ascent(discordName.Font) - Ascent(signOut.Font));
+        // Room between the name and Esci for the thin divider drawn in the chip.
+        discordName.Left = signOut.Left - S(25) - discordName.Width;
         Invalidate(new Rectangle(0, 0, ClientSize.Width, S(TitleBar)));
+    }
+
+    /// <summary>Pixels from a label's top to its text baseline.</summary>
+    private static int Ascent(Font font) =>
+        (int)Math.Round(font.Height * font.FontFamily.GetCellAscent(font.Style) / (float)font.FontFamily.GetLineSpacing(font.Style));
+
+    /// <summary>Where the round Discord picture sits: before the name, centred in the chip.</summary>
+    private Rectangle AvatarBox()
+    {
+        var size = S(30);
+        return new Rectangle(discordName.Left - S(10) - size, (S(TitleBar) - size) / 2, size, size);
+    }
+
+    /// <summary>Downloads the member's picture once per address; the chip shows a plain circle until it arrives.</summary>
+    private async Task LoadAvatarAsync(string url)
+    {
+        if (url == avatarUrl) return;
+        avatarUrl = url;
+        Bitmap? picture = null;
+        try
+        {
+            var bytes = await http.GetByteArrayAsync(url, closing.Token);
+            using var stream = new MemoryStream(bytes);
+            using var image = Image.FromStream(stream);
+            picture = new Bitmap(image);
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or ArgumentException)
+        {
+            // No picture is not worth an error: the placeholder circle stays.
+        }
+        if (url != avatarUrl) { picture?.Dispose(); return; }
+        avatar?.Dispose();
+        avatar = picture;
+        Invalidate(new Rectangle(0, 0, ClientSize.Width, S(TitleBar)));
+    }
+
+    private void ClearAvatar()
+    {
+        avatarUrl = null;
+        avatar?.Dispose();
+        avatar = null;
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
@@ -207,13 +250,66 @@ internal sealed class MainForm : FramelessForm
         // The signed-in chip is drawn live because the name changes.
         if (discordName.Visible)
         {
-            var chip = RectangleF.FromLTRB(discordName.Left - S(14), S(12), signOut.Right + S(14), S(TitleBar - 12));
+            var picture = AvatarBox();
+            var chip = RectangleF.FromLTRB(picture.Left - S(5), S(8), signOut.Right + S(18), S(TitleBar - 8));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = Theme.Rounded(chip, chip.Height / 2);
-            using var fill = new SolidBrush(Color.FromArgb(150, 28, 19, 52));
-            using var edge = new Pen(Color.FromArgb(110, 167, 139, 250));
-            e.Graphics.FillPath(fill, path);
-            e.Graphics.DrawPath(edge, path);
+            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            // Same language as the bottom card: frosted violet, violet edge, a faint gold inner ring and a
+            // soft gold light along the top.
+            using (var path = Theme.Rounded(chip, chip.Height / 2))
+            using (var fill = new LinearGradientBrush(chip, Color.FromArgb(225, 36, 24, 68), Color.FromArgb(225, 18, 11, 36), LinearGradientMode.Vertical))
+            using (var edge = new Pen(Theme.CardEdge, Math.Max(1f, S(1))))
+            {
+                e.Graphics.FillPath(fill, path);
+                e.Graphics.DrawPath(edge, path);
+            }
+            var inner = RectangleF.Inflate(chip, -S(2.5f), -S(2.5f));
+            using (var ringPath = Theme.Rounded(inner, inner.Height / 2))
+            using (var goldRing = new Pen(Color.FromArgb(38, Theme.Gold), Math.Max(1f, S(1))))
+            {
+                e.Graphics.DrawPath(goldRing, ringPath);
+            }
+            using (var shine = new LinearGradientBrush(new RectangleF(chip.X, chip.Y, chip.Width, 2), Color.Transparent, Color.FromArgb(120, Theme.Gold), 0f))
+            {
+                var blend = new ColorBlend
+                {
+                    Colors = [Color.Transparent, Color.FromArgb(120, Theme.Gold), Color.Transparent],
+                    Positions = [0f, 0.5f, 1f],
+                };
+                shine.InterpolationColors = blend;
+                e.Graphics.FillRectangle(shine, chip.X + chip.Height / 2, chip.Y, chip.Width - chip.Height, Math.Max(1, S(1)));
+            }
+            // Thin gold divider between the name and Esci.
+            var divider = (discordName.Right + signOut.Left) / 2f;
+            using (var line = new Pen(Color.FromArgb(70, Theme.Gold), Math.Max(1f, S(1))))
+            {
+                e.Graphics.DrawLine(line, divider, chip.Y + S(12), divider, chip.Bottom - S(12));
+            }
+            // Soft violet halo behind the picture.
+            using (var halo = new GraphicsPath())
+            {
+                var glow = Rectangle.Inflate(picture, S(3), S(3));
+                halo.AddEllipse(glow);
+                using var brush = new PathGradientBrush(halo) { CenterColor = Color.FromArgb(90, Theme.Primary), SurroundColors = [Color.Transparent] };
+                e.Graphics.FillPath(brush, halo);
+            }
+            using var circle = new GraphicsPath();
+            circle.AddEllipse(picture);
+            if (avatar != null)
+            {
+                var state = e.Graphics.Save();
+                e.Graphics.SetClip(circle);
+                e.Graphics.DrawImage(avatar, picture);
+                e.Graphics.Restore(state);
+            }
+            else
+            {
+                using var placeholder = new SolidBrush(Theme.Border);
+                e.Graphics.FillPath(placeholder, circle);
+            }
+            using var ring = new Pen(Color.FromArgb(170, Theme.Gold), Math.Max(1.5f, S(1.5f)));
+            e.Graphics.DrawPath(ring, circle);
         }
     }
 
@@ -680,6 +776,7 @@ internal sealed class MainForm : FramelessForm
         Render("Verifica del ruolo…");
         var found = await DiscordAuth.GetMemberAsync(config, current.AccessToken, closing.Token);
         member = found;
+        _ = LoadAvatarAsync(found.AvatarUrl);
         // Any listed role admits: the whitelist role for players, plus e.g. the staff role.
         allowed = found.Roles.Any(config.RoleIds.Contains);
         if (!allowed) throw new LauncherException($"{found.DisplayName}, non hai ancora il ruolo whitelist sul Discord di Lunar Roleplay.");
@@ -689,6 +786,7 @@ internal sealed class MainForm : FramelessForm
     {
         session = null;
         member = null;
+        ClearAvatar();
         allowed = false;
         SessionStore.Clear();
     }
