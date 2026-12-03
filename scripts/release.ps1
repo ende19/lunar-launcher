@@ -21,7 +21,14 @@ Set-Location $repo
 
 function Fail($message) { Write-Error $message; exit 1 }
 # Not named "Git": PowerShell names are case-insensitive, so it would call itself instead of git.exe.
-function Invoke-Git { & git.exe @args; if ($LASTEXITCODE -ne 0) { Fail "git $($args -join ' ') failed" } }
+# Git writes warnings (such as LF/CRLF notices) to stderr. Under Stop, PowerShell turns stderr into a terminating
+# error when the output is redirected, for example when the script runs as `release.ps1 2>&1`. So stderr passes
+# through as text, and only the exit code decides.
+function Invoke-Git {
+    $ErrorActionPreference = 'Continue'
+    & git.exe @args 2>&1 | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) { Fail "git $($args -join ' ') failed" }
+}
 
 [xml]$project = Get-Content (Join-Path $repo 'src\LunarLauncher\LunarLauncher.csproj')
 $version = ([string]$project.Project.PropertyGroup.Version).Trim()
@@ -71,8 +78,12 @@ if ($DryRun) {
 $notesFile = Join-Path ([IO.Path]::GetTempPath()) "lunar-launcher-$tag.md"
 [IO.File]::WriteAllText($notesFile, ($body -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
 Write-Host "Creating release $tag..."
-& gh release create $tag $exe --target main --title "Lunar Roleplay Launcher $version" --notes-file $notesFile
-if ($LASTEXITCODE -ne 0) { Fail 'gh release create failed' }
+# gh reports upload progress on stderr: same handling as Invoke-Git.
+$ErrorActionPreference = 'Continue'
+& gh release create $tag $exe --target main --title "Lunar Roleplay Launcher $version" --notes-file $notesFile 2>&1 | ForEach-Object { Write-Host $_ }
+$created = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+if (-not $created) { Fail 'gh release create failed' }
 Remove-Item $notesFile -ErrorAction SilentlyContinue
 $digest = & gh release view $tag --json assets --jq '.assets[0].digest'
 if ($digest -ne "sha256:$sha") { Fail "Uploaded file digest '$digest' does not match $($sha): check the release before announcing it" }
