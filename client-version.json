@@ -12,9 +12,9 @@
   "serverHost": "play.lunarroleplay.it",
   "serverPort": 27015,
   "launcher": {
-    "version": "0.4.7",
-    "url": "https://github.com/ende19/lunar-launcher/releases/download/v0.4.7/LunarLauncher.exe",
-    "sha256": "b343a53642bbe0a3cbf337c7b34588790fa4a5f6e4926b535e257638afaed383",
-    "size": 51431182
+    "version": "0.4.8",
+    "url": "https://github.com/ende19/lunar-launcher/releases/download/v0.4.8/LunarLauncher.exe",
+    "sha256": "0df6bc532b88a624383a8ea3f75dab83332f3002ba1d7f8d58fce8520c59e0eb",
+    "size": 51434766
   }
 }
