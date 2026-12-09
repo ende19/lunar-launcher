@@ -1,13 +1,13 @@
 {
-  "version": "1.17.2",
+  "version": "1.17.4",
   "modId": "da40b75a-7565-4e9f-8af4-4af34fe93a5f",
-  "buildId": "4c54bc2f-90bb-493f-8fb9-3e47a2d996dd",
-  "clientFolder": "ArcaneMP-1.17.2/client",
-  "sha256": "64c677c0865e9b71d02d1fe85ae09a8af5db1efc6df10498ac2ab4ee162a54ed",
-  "size": 446700314,
+  "buildId": "aa671d60-0a3f-4980-860f-a969b4e0249e",
+  "clientFolder": "ArcaneMP-1.17.4/client",
+  "sha256": "c6eb88b2d44d703021a0bd674849c18ac3234c1ce08ea5052a92bad880f19e82",
+  "size": 446733927,
   "files": {
-    "ArcaneMPClient.dll": "2b761c0447fa4e4d15a5ad8c18c6fc4652e7342ae8c0e091a2d1646303bed332",
-    "ArcaneMPLauncher.exe": "d8bc05795b5e36f83bb30a6d44122d468673ef8268925b3c49ab01eea2d08bab"
+    "ArcaneMPClient.dll": "e14d7710c4ba134c5b1e073d062f051e3c562c665fd7ff49c52973f0d24ee322",
+    "ArcaneMPLauncher.exe": "cd71f1b29a6bc24db3ffcde411937e52071e66675f64a3324ae11cb7c802e3ef"
   },
   "serverHost": "play.lunarroleplay.it",
   "serverPort": 27015,
