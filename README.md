@@ -116,6 +116,31 @@ To approve a new build:
 ArcaneMP's own launcher also checks MafiaHub for updates on start. If it moves to a newer build, the launcher
 notices the changed files on the next **Avvia** and puts the approved build back.
 
+## Game files
+
+Lunar Roleplay adds a few files of its own to the game folder: today its Wwise sound banks, which the game only reads
+from `Phoenix/Content/WwiseAudio/Windows/` (ArcaneMP cannot send them with a resource). `client-version.json` lists
+them under `gameFiles` (from 0.4.9):
+
+```json
+"gameFiles": [
+  { "path": "Phoenix/Content/WwiseAudio/Windows/lunar_sorting.bnk",
+    "url": "https://github.com/ende19/lunar-assets/releases/download/audio-20261210-1306/lunar_sorting.bnk",
+    "sha256": "<sha-256>", "size": 577053 }
+]
+```
+
+On **Avvia**, after the ArcaneMP check and the sign-in, the launcher finds the game folder in ArcaneMP's own
+setting (`game_path` in `client/ArcaneMP_launcher.json`), and for each file that is missing or differs from its
+hash it downloads it (progress in the bar), checks size and SHA-256, and moves it into place. Then the game starts.
+
+- Files come only from `ende19/lunar-assets` releases and go only to `Phoenix/Content/WwiseAudio/Windows/*.bnk`
+  inside the game folder; one invalid entry drops the whole list (the rest of `client-version.json` still applies).
+- Nothing here stops a player from joining: without a game path, a connection or write access, the game starts with
+  the files it already has, and the next **Avvia** tries again. Launchers before 0.4.9 ignore `gameFiles`.
+- Staff publish banks from the lunar-mod repo with `node scripts/audio/publish-banks.cjs`: it builds them, creates
+  the `ende19/lunar-assets` release, downloads them back to check them, and writes and pushes `gameFiles` here.
+
 ## Launcher updates
 
 The launcher updates itself. `client-version.json` carries a `launcher` entry with the latest release:

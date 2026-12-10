@@ -690,6 +690,7 @@ internal sealed class MainForm : FramelessForm
             throw new LauncherException("ArcaneMP non è installato: premi Installa.");
         }
         await EnsureSignedInAsync();
+        await SyncGameFilesAsync(manifest);
 
         // The server address comes from client-version.json when it has one, so a new IP needs no new launcher.
         var link = GameLink.Build(approved?.Apply(config) ?? config, session!.AccessToken);
@@ -709,6 +710,37 @@ internal sealed class MainForm : FramelessForm
         }
         notice = "In esecuzione";
         WindowState = FormWindowState.Minimized;
+    }
+
+    /// <summary>
+    /// Brings Lunar Roleplay's own game files (sound banks) up to date in the game folder. Never blocks the game: when
+    /// it fails, the game starts with the files it already has.
+    /// </summary>
+    private async Task SyncGameFilesAsync(ClientManifest? manifest)
+    {
+        if (manifest?.GameFiles is not { Count: > 0 } files) return;
+        var game = GameFiles.GameFolder();
+        if (game == null) return;
+        var pending = await Task.Run(() => GameFiles.Pending(game, files));
+        if (pending.Count == 0) return;
+        installing = true;
+        progressBar.Value = 0;
+        progressDetail.Text = "";
+        Render("Aggiornamento dei file di gioco…");
+        try
+        {
+            var progress = new Progress<InstallProgress>(ShowProgress);
+            await Task.Run(() => GameFiles.SyncAsync(http, game, pending, progress, closing.Token));
+        }
+        catch (Exception error) when (error is LauncherException or IOException or UnauthorizedAccessException)
+        {
+            // Joining matters more than the newest sounds; the next Avvia tries again.
+        }
+        finally
+        {
+            installing = false;
+            Render();
+        }
     }
 
     /// <summary>On start: picks up the sign-in remembered on this PC, without opening the browser.</summary>

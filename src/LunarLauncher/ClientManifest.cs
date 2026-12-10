@@ -12,11 +12,13 @@ namespace LunarLauncher;
 /// Files, when present, holds the SHA-256 of the approved build's key files, so an ArcaneMP install the player
 /// links can be recognised as that build without downloading it again. Launcher, when present, announces the
 /// latest launcher release so the launcher can update itself (an invalid entry is ignored, not fatal).
+/// GameFiles, when present, lists the files Lunar Roleplay adds to the game folder (its sound banks); one invalid
+/// entry drops the whole list, never the rest of the file.
 /// </summary>
 internal sealed record ClientManifest(
     string Version, string ModId, string BuildId, string ClientFolder, string Sha256, long Size,
     string? ServerHost = null, int? ServerPort = null, Dictionary<string, string>? Files = null,
-    LauncherRelease? Launcher = null)
+    LauncherRelease? Launcher = null, List<GameFile>? GameFiles = null)
 {
     public const string Url = "https://raw.githubusercontent.com/ende19/lunar-launcher/main/client-version.json";
 
@@ -59,6 +61,9 @@ internal sealed record ClientManifest(
             (ServerHost == null || SafeHost.IsMatch(ServerHost)) && ServerPort is null or (>= 1 and <= 65535) &&
             (Files == null || Files.Count <= 16 && Files.All(file => SafeFolder.IsMatch(file.Key) && Hex64.IsMatch(file.Value ?? "")));
         if (!valid) throw new LauncherException("La versione approvata di ArcaneMP non è valida.");
-        return Launcher is { } launcher && !launcher.IsValid() ? this with { Launcher = null } : this;
+        var checkedManifest = Launcher is { } launcher && !launcher.IsValid() ? this with { Launcher = null } : this;
+        var gameFilesValid = GameFiles == null || GameFiles.Count <= 64 && GameFiles.All(file => file != null && file.IsValid()) &&
+            GameFiles.Select(file => file.Path.ToLowerInvariant()).Distinct().Count() == GameFiles.Count;
+        return gameFilesValid ? checkedManifest : checkedManifest with { GameFiles = null };
     }
 }
