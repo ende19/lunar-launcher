@@ -9,7 +9,9 @@ internal sealed class MainForm : FramelessForm
     private enum ClientState { Checking, NotInstalled, Outdated, Ready, LauncherOutdated }
 
     // Layout, in logical pixels at 100 % scaling.
-    private const int W = 960, H = 560, TitleBar = 56;
+    private const int W = 960, H = 560, TitleBar = 60;
+    // The header row: the Lunar mark, the title and the account pill share this top and height.
+    private const int BarTop = 14, BarHeight = 40;
     private static readonly Rectangle LogoBox = new(300, 48, 360, 292);
     private static readonly Rectangle CardBox = new(32, 382, 896, 120);
 
@@ -186,17 +188,21 @@ internal sealed class MainForm : FramelessForm
     {
         repair.Location = new Point(gamePath.Right + S(6), gamePath.Top);
         copyAccount.Location = new Point(accountId.Right + S(6), accountId.Top);
-        var right = minimize.Left - S(14);
+        // The chip reaches S(18) past Esci (see OnPaintBackground); keep a clear S(12) gap before minimize.
+        var right = minimize.Left - S(26);
         signIn.Size = signIn.GetPreferredSize(Size.Empty);
-        signIn.Location = new Point(right - signIn.Width, (S(TitleBar) - signIn.Height) / 2);
+        signIn.Location = new Point(right - signIn.Width, BarCentre(signIn.Height));
         // The name and Esci use different fonts: centre the name and put Esci on the same baseline, so the two
         // words line up instead of each being centred on its own line height.
-        discordName.Top = (S(TitleBar) - discordName.Height) / 2;
+        discordName.Top = BarCentre(discordName.Height);
         signOut.Location = new Point(right - S(4) - signOut.Width, discordName.Top + Ascent(discordName.Font) - Ascent(signOut.Font));
         // Room between the name and Esci for the thin divider drawn in the chip.
         discordName.Left = signOut.Left - S(25) - discordName.Width;
         Invalidate(new Rectangle(0, 0, ClientSize.Width, S(TitleBar)));
     }
+
+    /// <summary>The top that centres something this tall in the header row.</summary>
+    private int BarCentre(int height) => S(BarTop) + (S(BarHeight) - height) / 2;
 
     /// <summary>Pixels from a label's top to its text baseline.</summary>
     private static int Ascent(Font font) =>
@@ -206,7 +212,7 @@ internal sealed class MainForm : FramelessForm
     private Rectangle AvatarBox()
     {
         var size = S(30);
-        return new Rectangle(discordName.Left - S(10) - size, (S(TitleBar) - size) / 2, size, size);
+        return new Rectangle(discordName.Left - S(10) - size, BarCentre(size), size, size);
     }
 
     /// <summary>Downloads the member's picture once per address; the chip shows a plain circle until it arrives.</summary>
@@ -251,7 +257,7 @@ internal sealed class MainForm : FramelessForm
         if (discordName.Visible)
         {
             var picture = AvatarBox();
-            var chip = RectangleF.FromLTRB(picture.Left - S(5), S(8), signOut.Right + S(18), S(TitleBar - 8));
+            var chip = RectangleF.FromLTRB(picture.Left - S(5), S(BarTop), signOut.Right + S(18), S(BarTop + BarHeight));
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
             e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -355,10 +361,15 @@ internal sealed class MainForm : FramelessForm
         }
 
         // Title bar: the Lunar mark and the name in spaced capitals.
-        g.DrawImage(Mark, new Rectangle(S(18), S(14), S(28), S(28)));
-        using (var title = new Font(Theme.Display, 12f))
+        // The mark is as tall as the account pill; the capitals are centred on the same row.
+        g.DrawImage(Mark, new Rectangle(S(18), S(BarTop), S(BarHeight), S(BarHeight)));
+        using (var title = new Font(Theme.Display, 16f))
         {
-            Theme.DrawSpaced(g, "LUNAR ROLEPLAY", title, Theme.Gold, new PointF(S(52), S(19)), S(3));
+            var em = title.SizeInPoints * g.DpiY / 72f;
+            var ascent = em * title.FontFamily.GetCellAscent(title.Style) / title.FontFamily.GetEmHeight(title.Style);
+            var capHeight = em * 0.7f; // Marcellus capitals are about 0.7 em tall.
+            var baseline = S(BarTop) + (S(BarHeight) + capHeight) / 2f;
+            Theme.DrawSpaced(g, "LUNAR ROLEPLAY", title, Theme.Gold, new PointF(S(18 + BarHeight + 12), baseline - ascent), S(4));
         }
 
         // Bottom card, frosted over the sky.
