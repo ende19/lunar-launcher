@@ -16,5 +16,13 @@
     "url": "https://github.com/ende19/lunar-launcher/releases/download/v0.4.8/LunarLauncher.exe",
     "sha256": "0df6bc532b88a624383a8ea3f75dab83332f3002ba1d7f8d58fce8520c59e0eb",
     "size": 51434766
-  }
+  },
+  "gameFiles": [
+    {
+      "path": "Phoenix/Content/WwiseAudio/Windows/lunar_sorting.bnk",
+      "url": "https://github.com/ende19/lunar-assets/releases/download/audio-20261210-1306/lunar_sorting.bnk",
+      "sha256": "567dc76b5888ceb40c9510a312c456b89f30f312de6d3c6395a129cfc0727c6e",
+      "size": 577053
+    }
+  ]
 }
